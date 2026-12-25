@@ -253,6 +253,11 @@ function slash(n){ // knock down n front enemies
  sl.push({x0:hx(),x1:Math.min(W*1.02,far+S),y:GY-S*.5,l:.28,c:b,t:tr,up:R()<.5,w:.5+Math.min(n,8)*.09});front=Math.min(.58,front+.05*n);shake=Math.min(1,n*.1)}
 const pos=e=>({x:e.x,y:GY+(e.ln-1)*S*.2-Math.abs(Math.sin(T*7+e.ph))*S*.08});
 
+// ---- difficulty: follows the player's own pace (seconds per answer). 1 = full strength, for 2.5s or faster; down to .18 for slow players
+const paceOf=ks=>{const t=ks.filter(k=>sv.st[k]).map(k=>sv.st[k].t);return t.length?t.reduce((a,b)=>a+b,0)/t.length:4};
+const ease=()=>Math.max(.18,Math.min(1,1-(G.pace-2.5)*.3));
+const bossAt=()=>Math.min(G.wave?15:10,Math.max(4,Math.round((G.wave?45:30)/G.pace)));
+
 // ---- questions
 let Q,buf='',pool,last='',retry=[];
 // 九尾 picks from the player's six weakest, weakest most often: missed this game first, then slow or unsteady ones
@@ -267,17 +272,17 @@ function key(d){if(G.mode!=='play'||rev>0)return;if(d==='del'){buf='';drawQ();re
  buf+=d;drawQ();tone(700,.04,'square',.05);if(buf.length>=Q.ans.length)judge()}
 function judge(){const s=Q.hole?{t:0,r:0}:sv.st[Q.k]||(sv.st[Q.k]={t:Math.min(Q.t,8),r:0});G.n++;
  if(buf!==Q.ans){G.miss++;s.r=0;if(G.guard)block();else{G.combo=0;if(G.gauge<100)G.gauge=Math.max(0,G.gauge-25)}if(!G.bad.includes(Q.k))G.bad.push(Q.k);retry.push({k:Q.k,n:2});rev=1.5;buf=Q.ans;drawQ();$('q').className='bad';$('qn').textContent='こたえは「'+yomi(Q.k)+'」';tone(180,.35,'sawtooth',.16,0,70);hud();return}
- s.t=s.t*.6+Math.min(Q.t,8)*.4;s.r++;G.ok++;const c0=G.combo;G.combo+=G.fever>0?G.cx:1;G.max=Math.max(G.max,G.combo);G.sum+=Q.t;if(!Q.hole)G.slow.push([Q.t,Q.k]);
+ s.t=s.t*.6+Math.min(Q.t,8)*.4;s.r++;G.ok++;G.pace=G.pace*.7+Math.min(Math.max(.5,Q.t-(Q.hole||Q.lamp?.8:0)),10)*.3;const c0=G.combo;G.combo+=G.fever>0?G.cx:1;G.max=Math.max(G.max,G.combo);G.sum+=Q.t;if(!Q.hole)G.slow.push([Q.t,Q.k]);
  const qt=Q.t-(Q.hole||Q.lamp?.8:0),q=qt<1.6?0:qt<2.6?1:qt<4.5?2:3,F=G.fever>0;let kill=[6,4,2,1][q]+(F?5:0),pts;
  const nm=['神速！！','かいしん！','いいぞ！','えいっ'][q];
  if(G.boss){const d=Math.min(G.boss.hp,[3,2,1,1][q]+(F?2:0));G.boss.hp-=d;G.boss.hit=.25;pts=d*250;const bx=G.boss.x;hero.sw=0;hero.dash=1;sl.push({x0:hx(),x1:bx+S*1.5,y:GY-S*1.1,l:.3,c:blade(),t:SW[sv.eq][2],up:R()<.5,w:1.2});spark(bx,GY-S*1.2,24,['#ffc933','#fff3d9',blade()]);front=Math.min(.58,front+.1);shake=.7;if(G.boss.hp<=0)bossDown()}
- else{pts=kill*100;G.kill+=kill;fill(kill+8);slash(kill);if(++G.toBoss>=(G.wave?15:10))bossIn()}
+ else{pts=kill*100;G.kill+=kill;fill(kill+8);slash(kill);if(++G.toBoss>=bossAt())bossIn()}
  pts=Math.round(pts*mult()*(F?2:1)*(Q.gold?3:1)/10)*10;G.score+=pts;
  txt(nm,W*.5,H*.36,S*[.8,.62,.48,.4][q],q===0?'#ffe23c':'#fff3d9');txt('+'+pts.toLocaleString(),W*.5,H*.36+S*.62,S*(Q.gold?.62:.42),Q.gold?'#ffe23c':'#fff');
  stop=calm?0:q<2?.05:.02;noise(.14,.3,3500);tone(150,.16,'sine',.35,0,50);tone(SC[Math.min(10,2+(G.combo-1)%9)],.16,'square',.1);if(q===0)tone(1568,.22,'triangle',.12);
  if(Q.gold){jingle([5,7,8,10]);spark(W*.5,H*.4,40,['#ffc933','#ffe98a','#fff'])}
  if(tens(c0)){txt((G.combo/10|0)*10+'コンボ！！',W*.5,H*.2,S*.7,'#ffe23c',1.2);jingle([3,5,7,8]);spark(W*.3,H*.3,30,['#ff5a5f','#ffc933','#45b8ff','#5bd66f'])}
- if(!F){G.gauge+=[16,12,9,7][q];if(G.gauge>=100){if(!G.rdy){G.rdy=1;txt('わざが つかえるぞ！',W*.5,H*.52,S*.6,'#ffe23c',1.4);jingle([3,5,8])}G.gauge=100}}
+ if(!F){G.gauge+=Math.max([16,12,9,7][q],G.pace>2.5?G.pace*4:0);if(G.gauge>=100){if(!G.rdy){G.rdy=1;txt('わざが つかえるぞ！',W*.5,H*.52,S*.6,'#ffe23c',1.4);jingle([3,5,8])}G.gauge=100}}
  if(G.score>G.best&&G.best>0&&!G.over){G.over=1;txt('ハイスコア こうしん中！',W*.5,H*.62,S*.42,'#ffe23c',1.6)}
  hud();pop($('combo'));pop($('score'));newQ()}
 const tens=c=>(G.combo/10|0)>(c/10|0);
@@ -292,7 +297,7 @@ function waza(){if(G.mode!=='play'||G.gauge<100||G.fever>0)return;const w=WZ[sv.
  fl=[];txt(w.n+'！！',W*.5,H*.5,S*.95,'#fff',1.6);txt('+'+pts.toLocaleString(),W*.5,H*.5+S*.7,S*.42,'#ffe23c',1.4);
  if(tens(c0))txt((G.combo/10|0)*10+'コンボ！！',W*.5,H*.2,S*.7,'#ffe23c',1.2);
  noise(.4,.35,5000);tone(90,.5,'sawtooth',.2,0,40);jingle([0,2,3,5,7,8,10]);hud();pop($('combo'));pop($('score'))}
-function bossIn(){G.toBoss=0;G.wave++;const hp=8+G.wave*2,B=BOSS[(sv.bi||0)%BOSS.length];sv.bi=((sv.bi||0)+1)%BOSS.length;G.boss={...B,hp,m:hp,x:W*1.2,hit:0};en.forEach(e=>dead.push({k:e.k,...pos(e),vx:S*5,vy:-S*4,r:0,vr:5,l:.8}));en=[];front=.58;txt('大将 '+B.n+' あらわる！',W*.5,H*.24,S*.7,'#fff',1.4);tone(80,.8,'sawtooth',.2,0,50)}
+function bossIn(){G.toBoss=0;G.wave++;const hp=Math.ceil((8+G.wave*2)*Math.max(.3,ease())),B=BOSS[(sv.bi||0)%BOSS.length];sv.bi=((sv.bi||0)+1)%BOSS.length;G.boss={...B,hp,m:hp,x:W*1.2,hit:0};en.forEach(e=>dead.push({k:e.k,...pos(e),vx:S*5,vy:-S*4,r:0,vr:5,l:.8}));en=[];front=.58;txt('大将 '+B.n+' あらわる！',W*.5,H*.24,S*.7,'#fff',1.4);tone(80,.8,'sawtooth',.2,0,50)}
 function bossDown(){const b=G.boss;G.boss=null;G.kill++;G.t+=5;G.score+=1000;spark(b.x,GY-S*1.2,110,['#ff5a5f','#ffc933','#fff3d9','#45b8ff']);dead.push({k:b.k,x:b.x,y:GY,vx:S*6,vy:-S*9,r:0,vr:9,l:1.4,s:2.4});txt(b.n+' げきは！ ＋5びょう',W*.5,H*.24,S*.58,'#ffe23c',1.6);jingle([0,3,5,8,10]);shake=1;stop=calm?0:.12}
 
 // ---- loop
@@ -303,8 +308,8 @@ function update(dt){T+=dt;shake=Math.max(0,shake-dt*3.5);hero.sw+=dt;hero.dash=M
  if(G.mode==='title'){front=Math.max(.42,front-dt*.12);if((auto-=dt)<0){auto=1.5+R();slash(1+(R()*4|0))}}
  if(G.boss){G.boss.x+=(Math.min(front*W+S,W-S*1.1)-G.boss.x)*Math.min(1,dt*5);G.boss.hit=Math.max(0,G.boss.hit-dt)}
  G.flash=Math.max(0,(G.flash||0)-dt*2.5);if(G.mode!=='play')return;music();const ice=G.ice>0;if(ice)G.ice-=dt;
- if(rev>0){if((rev-=dt)<=0)newQ()}else{Q.t+=dt;$('q').classList.toggle('dark',Q.lamp&&Q.t%4.2>1.8);front-=ice?0:dt*(.045+Math.min(6,G.wave)*.006)*(G.fever>0?.3:1)*(Q.hole||Q.lamp?.7:1);
-  if(front*W<hx()+S*.6){front=.58;if(G.guard)block();else{hero.hurt=.6;G.combo=0;G.t-=3;shake=1;txt('やられた！ −3びょう',W*.45,H*.42,S*.5,'#fff',1.2);tone(120,.4,'sawtooth',.22,0,45);hud()}}}
+ if(rev>0){if((rev-=dt)<=0)newQ()}else{Q.t+=dt;$('q').classList.toggle('dark',Q.lamp&&Q.t%4.2>1.8);front-=ice?0:dt*(.045+Math.min(6,G.wave)*.006)*ease()*G.mercy*(G.fever>0?.3:1)*(Q.hole||Q.lamp?.7:1);
+  if(front*W<hx()+S*.6){front=.58;if(G.guard)block();else{G.mercy*=.8;hero.hurt=.6;G.combo=0;G.t-=3;shake=1;txt('やられた！ −3びょう',W*.45,H*.42,S*.5,'#fff',1.2);tone(120,.4,'sawtooth',.22,0,45);hud()}}}
  if(G.fever>0){G.fever-=dt;if(G.fever<=0){G.fever=0;G.gauge=0;hud()}}
  const o=Math.ceil(G.t);if(!ice)G.t-=dt;const n=Math.max(0,Math.ceil(G.t));if(n!==G.sh){G.sh=n;$('time').textContent=n;$('time').className=n<=10?'low':'';if(n<=5&&n>0&&n<o)tone(880,.09,'square',.1)}
  $('time').classList.toggle('ice',ice);const f=$('fev'),rdy=G.fever<=0&&G.gauge>=100;f.className=G.fever>0?'on':rdy?'ready':'';f.disabled=!rdy;f.firstElementChild.style.width=(G.fever>0?G.fever/G.feverMax*100:G.gauge)+'%';const ft=G.fever>0?'フィーバー！ スコア2ばい'+(G.guard?'・まもり':''):rdy?'わざ「'+WZ[sv.eq].n+'」を つかう！':'わざゲージ'+(G.guard?'・まもり':'');if(f.lastElementChild.textContent!==ft)f.lastElementChild.textContent=ft;
@@ -334,7 +339,7 @@ let lt=0;function frame(n){const dt=Math.min(.05,(n-lt)/1000||0);lt=n;if(G.mode!
 // ---- flow
 let cur=null;
 function start(only){audio();cur=only||null;pool=only||sv.dans.flatMap(a=>[1,2,3,4,5,6,7,8,9].map(b=>a+''+b));last='';retry=[];en=[];dead=[];fl=[];sl=[];front=.58;rev=0;
- Object.assign(G,{mode:'ready',t:60,sh:0,score:0,combo:0,max:0,ok:0,miss:0,n:0,sum:0,kill:0,gauge:0,fever:0,feverMax:8,rdy:0,cx:1,guard:0,ice:0,flash:0,boss:null,toBoss:0,wave:0,bad:[],slow:[],over:0,best:only?0:sv.hs[hkey()]||0});
+ Object.assign(G,{mode:'ready',t:60,sh:0,score:0,combo:0,max:0,ok:0,miss:0,n:0,sum:0,kill:0,gauge:0,fever:0,feverMax:8,pace:paceOf(pool),mercy:1,rdy:0,cx:1,guard:0,ice:0,flash:0,boss:null,toBoss:0,wave:0,bad:[],slow:[],over:0,best:only?0:sv.hs[hkey()]||0});
  for(const i of['menu','logo','res'])$(i).hidden=true;$('play').hidden=$('hud').hidden=false;$('best').textContent=only?'とっくん':'ハイスコア '+G.best.toLocaleString();$('time').textContent=60;$('time').className='';$('qt').textContent='よーい';$('qn').textContent='';$('q').className='';hud();
  let c=3;const tick=()=>{if(G.mode!=='ready')return;$('cd').hidden=false;$('cd').textContent=c||'いざ！';$('cd').style.fontSize=c?'':'22vmin';tone(c?440:880,c?.12:.4,'square',.12);if(c--)setTimeout(tick,600);else{G.mode='play';step=0;newQ();setTimeout(()=>$('cd').hidden=true,450)}};tick()}
 function pause(){if(G.mode==='play'){G.mode='pause';$('pause').hidden=false;$('qt').style.visibility='hidden'}}
